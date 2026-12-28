@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="screen-orientation" content="landscape" />
+    <link
+      rel="manifest"
+      href="data:application/manifest+json,%7B%22name%22%3A%22Dungeon%20Bonk%22%2C%22short_name%22%3A%22Dungeon%20Bonk%22%2C%22display%22%3A%22fullscreen%22%2C%22orientation%22%3A%22landscape%22%2C%22background_color%22%3A%22%230a070f%22%2C%22theme_color%22%3A%22%23181124%22%7D"
+    />
+    <title>Dungeon Bonk</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23181124'/%3E%3Crect x='2' y='2' width='28' height='28' rx='4' fill='none' stroke='%23f4c960' stroke-width='2'/%3E%3Cpath d='M9 23l10-10 3 3-10 10H9v-3z' fill='%23d99855'/%3E%3Cpath d='M16 9l5-3 5 5-3 5-7-7z' fill='%23ffe07a' stroke='%23572508' stroke-width='1.5'/%3E%3Crect x='7' y='22' width='4' height='4' fill='%237a4c14'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Full-Viewport Game Canvas -->
+      <canvas id="game-canvas" aria-label="Dungeon Bonk Game Arena"></canvas>
+
+      <!-- Subtle CRT / vignette atmospheric frame (pointer-events: none) -->
+      <div class="screen-vignette" aria-hidden="true"></div>
+
+      <!-- Lobby / Character Customization Overlay -->
+      <section id="lobby-overlay" class="overlay lobby-overlay" aria-label="Hero Lobby">
+        <div class="lobby-shell">
+          <header class="lobby-header">
+            <div class="title-torch" aria-hidden="true">🔥</div>
+            <div class="title-stack">
+              <h1 class="game-title">
+                <span class="title-dungeon">DUNGEON</span>
+                <span class="title-bonk">BONK</span>
+              </h1>
+              <p class="game-tagline">BONK • EVOLVE • SURVIVE THE WARDEN</p>
+            </div>
+            <div class="title-torch" aria-hidden="true">🔥</div>
+            <button
+              id="lobby-mute-btn"
+              type="button"
+              class="pixel-btn icon-btn lobby-mute-btn"
+              title="Toggle Audio (M)"
+              aria-label="Toggle Audio"
+            >
+              🔊
+            </button>
+          </header>
+
+          <main class="lobby-panel stone-frame">
+            <span class="corner-rivet tl" aria-hidden="true"></span>
+            <span class="corner-rivet tr" aria-hidden="true"></span>
+            <span class="corner-rivet bl" aria-hidden="true"></span>
+            <span class="corner-rivet br" aria-hidden="true"></span>
+
+            <!-- Left Column: Live Animated Hero Preview + Name + Best Stats -->
+            <div class="lobby-col lobby-left">
+              <div class="plinth-stage">
+                <div class="plinth-glow" aria-hidden="true"></div>
+                <canvas
+                  id="hero-preview-canvas"
+                  width="220"
+                  height="200"
+                  aria-label="Live Hero Preview"
+                ></canvas>
+                <div class="plinth-platform" aria-hidden="true"></div>
+                <div id="preview-weapon-tag" class="preview-weapon-tag">BONK BAT</div>
+                <button id="test-bonk-btn" type="button" class="pixel-btn btn-amber btn-small">
+                  ⚔ TEST BONK!
+                </button>
+              </div>
+
+              <label class="field-group" for="hero-name-input">
+                <span class="section-label">HERO NAME</span>
+                <input
+                  id="hero-name-input"
+                  class="pixel-input"
+                  type="text"
+                  maxlength="16"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Bonk Hero"
+                />
+              </label>
+
+              <div class="best-stats-card">
+                <div class="section-label stats-heading">HALL OF RECORDS</div>
+                <div id="lobby-stats" class="lobby-stats-grid">
+                  <div class="mini-stat">
+                    <span class="mini-stat-label">BEST SCORE</span>
+                    <span class="mini-stat-value" id="stat-best-score">0</span>
+                  </div>
+                  <div class="mini-stat">
+                    <span class="mini-stat-label">BEST TIME</span>
+                    <span class="mini-stat-value" id="stat-best-time">00:00</span>
+                  </div>
+                  <div class="mini-stat">
+                    <span class="mini-stat-label">BEST LVL</span>
+                    <span class="mini-stat-value" id="stat-best-level">1</span>
+                  </div>
+                  <div class="mini-stat">
+                    <span class="mini-stat-label">GOLD</span>
+                    <span class="mini-stat-value gold-text" id="stat-total-gold">0</span>
+                  </div>
+                </div>
+                <div class="runs-count-row">
+                  RUNS ATTEMPTED: <span id="stat-total-runs">0</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Customization Controls + Enter Dungeon -->
+            <div class="lobby-col lobby-right">
+              <div class="custom-group">
+                <div class="section-label">STARTING WEAPON</div>
+                <div id="starter-options" class="starter-grid"></div>
+              </div>
+
+              <div class="custom-row-split">
+                <div class="custom-group">
+                  <div class="section-label">
+                    ARMOR COLOR <span id="outfit-label" class="selected-tag">Crimson</span>
+                  </div>
+                  <div id="outfit-options" class="swatch-grid"></div>
+                </div>
+
+                <div class="custom-group">
+                  <div class="section-label">
+                    SKIN TONE <span id="skin-label" class="selected-tag">Warm</span>
+                  </div>
+                  <div id="skin-options" class="swatch-grid"></div>
+                </div>
+              </div>
+
+              <div class="custom-group">
+                <div class="section-label">
+                  HEADGEAR / HAIR <span id="hat-label" class="selected-tag">Knight Helm</span>
+                </div>
+                <div id="hat-options" class="chip-grid"></div>
+              </div>
+
+              <div class="custom-group">
+                <div class="section-label">
+                  CAPE &amp; TRAIL <span id="cape-label" class="selected-tag">Ember</span>
+                </div>
+                <div id="cape-options" class="swatch-grid cape-grid"></div>
+              </div>
+
+              <div class="lobby-cta-wrap">
+                <button id="enter-dungeon-btn" type="button" class="pixel-btn btn-cta">
+                  <span class="cta-spark" aria-hidden="true">✦</span>
+                  ENTER DUNGEON
+                  <span class="cta-spark" aria-hidden="true">✦</span>
+                </button>
+                <div class="lobby-controls-hint">
+                  <kbd>WASD</kbd> MOVE • <kbd>MOUSE</kbd> AIM • <kbd>SHIFT</kbd> DASH •
+                  <kbd>SPACE</kbd> SLAM
+                </div>
+              </div>
+            </div>
+          </main>
+        </div>
+      </section>
+
+      <!-- In-Game HUD -->
+      <div id="hud" class="hud hidden" aria-live="off">
+        <!-- Top Full-Width XP Bar -->
+        <div class="xp-bar-wrap">
+          <div class="xp-level-badge" id="hud-level-badge">LV 1</div>
+          <div class="xp-bar-track">
+            <div class="xp-bar-fill" id="xp-bar-fill"></div>
+            <span class="xp-bar-text" id="xp-bar-text">0 / 24 XP</span>
+          </div>
+        </div>
+
+        <!-- Top Main HUD Row -->
+        <div class="hud-top-row">
+          <!-- Left: Hero HP + Weapon & Passive Slots -->
+          <div class="hud-left">
+            <div class="hud-vitals">
+              <div class="hud-hero-name" id="hud-hero-name">BONK HERO</div>
+              <div class="hp-bar-track">
+                <div class="hp-bar-fill" id="hp-bar-fill"></div>
+                <span class="hp-bar-text" id="hp-bar-text">120 / 120</span>
+              </div>
+            </div>
+
+            <div class="hud-loadout">
+              <div id="hud-weapons" class="slot-row weapon-slots" aria-label="Weapons"></div>
+              <div id="hud-passives" class="slot-row passive-slots" aria-label="Passives"></div>
+            </div>
+          </div>
+
+          <!-- Center: Run Timer + Boss HP Bar -->
+          <div class="hud-center">
+            <div class="timer-pill">
+              <span id="hud-endless-badge" class="endless-badge hidden">ENDLESS</span>
+              <span id="hud-timer" class="hud-timer">00:00</span>
+            </div>
+
+            <div id="boss-bar-container" class="boss-bar-container hidden" aria-live="polite">
+              <div class="boss-bar-header">
+                <span class="boss-skull" aria-hidden="true">💀</span>
+                <span id="boss-name" class="boss-name">BOSS</span>
+                <span class="boss-skull" aria-hidden="true">💀</span>
+              </div>
+              <div class="boss-bar-track">
+                <div id="boss-bar-fill" class="boss-bar-fill"></div>
+                <span id="boss-hp-text" class="boss-hp-text">0 / 0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Stats + Utility Buttons -->
+          <div class="hud-right">
+            <div class="hud-stats-cluster">
+              <div class="hud-stat-pill" title="Kills">
+                <span class="stat-ico" aria-hidden="true">☠</span>
+                <span id="hud-kills">0</span>
+              </div>
+              <div class="hud-stat-pill gold-pill" title="Gold">
+                <span class="stat-ico" aria-hidden="true">🪙</span>
+                <span id="hud-gold">0</span>
+              </div>
+              <div class="hud-stat-pill score-pill" title="Score">
+                <span class="stat-ico" aria-hidden="true">★</span>
+                <span id="hud-score">0</span>
+              </div>
+            </div>
+            <div class="hud-utility-btns">
+              <button
+                id="hud-touch-btn"
+                type="button"
+                class="pixel-btn icon-btn"
+                title="Toggle Mobile Controls"
+                aria-label="Toggle Mobile Controls"
+                aria-pressed="false"
+              >
+                🎮
+              </button>
+              <button
+                id="hud-mute-btn"
+                type="button"
+                class="pixel-btn icon-btn"
+                title="Mute / Unmute (M)"
+                aria-label="Toggle Mute"
+              >
+                🔊
+              </button>
+              <button
+                id="hud-pause-btn"
+                type="button"
+                class="pixel-btn icon-btn"
+                title="Pause (P / Esc)"
+                aria-label="Pause Game"
+              >
+                ❚❚
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Center Alert Banner -->
+        <div id="alert-banner" class="alert-banner hidden" role="status" aria-live="polite">
+          <span id="alert-banner-text" class="alert-banner-text"></span>
+        </div>
+
+        <!-- Bottom-Center Action Cooldown Pills + Shrine Hint -->
+        <div class="hud-bottom-bar">
+          <div id="shrine-hint" class="shrine-hint hidden">
+            <span class="shrine-rune" aria-hidden="true">◈</span>
+            <span id="shrine-hint-text">CHARGING SHRINE...</span>
+          </div>
+          <div class="ability-pills">
+            <div id="dash-pill" class="ability-pill ready">
+              <div class="ability-fill" id="dash-fill"></div>
+              <span class="ability-key">SHIFT</span>
+              <span class="ability-name">DASH</span>
+            </div>
+            <div id="slam-pill" class="ability-pill ready">
+              <div class="ability-fill" id="slam-fill"></div>
+              <span class="ability-key">SPACE</span>
+              <span class="ability-name">SLAM</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mobile / Touch On-Screen Controls (Joystick + Dash + Slam) -->
+        <div id="mobile-controls" class="mobile-controls" aria-label="Touch Controls">
+          <div id="touch-joystick-zone" class="touch-joystick-zone" aria-label="Move Joystick">
+            <div id="touch-joystick-base" class="touch-joystick-base">
+              <span class="joy-pip up" aria-hidden="true">▲</span>
+              <span class="joy-pip down" aria-hidden="true">▼</span>
+              <span class="joy-pip left" aria-hidden="true">◀</span>
+              <span class="joy-pip right" aria-hidden="true">▶</span>
+              <div id="touch-joystick-knob" class="touch-joystick-knob"></div>
+            </div>
+          </div>
+
+          <div class="touch-action-cluster">
+            <button
+              id="touch-dash-btn"
+              type="button"
+              class="touch-action-btn touch-dash-btn ready"
+              aria-label="Dash"
+            >
+              <span class="touch-btn-fill" id="touch-dash-fill"></span>
+              <span class="touch-btn-ico" aria-hidden="true">💨</span>
+              <span class="touch-btn-label">DASH</span>
+            </button>
+            <button
+              id="touch-slam-btn"
+              type="button"
+              class="touch-action-btn touch-slam-btn ready"
+              aria-label="Jump and Slam"
+            >
+              <span class="touch-btn-fill" id="touch-slam-fill"></span>
+              <span class="touch-btn-ico" aria-hidden="true">💥</span>
+              <span class="touch-btn-label">SLAM</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level-Up Modal -->
+      <div
+        id="levelup-modal"
+        class="modal-backdrop hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="levelup-title"
+      >
+        <div class="modal-panel stone-frame levelup-panel">
+          <span class="corner-rivet tl" aria-hidden="true"></span>
+          <span class="corner-rivet tr" aria-hidden="true"></span>
+          <span class="corner-rivet bl" aria-hidden="true"></span>
+          <span class="corner-rivet br" aria-hidden="true"></span>
+          <h2 id="levelup-title" class="modal-title gold-glow">LEVEL UP!</h2>
+          <p id="levelup-subtitle" class="modal-subtitle">Choose your blessing</p>
+          <div id="levelup-cards" class="choice-card-grid"></div>
+          <div class="modal-hint">Click a card or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></div>
+        </div>
+      </div>
+
+      <!-- Shrine Buff Modal -->
+      <div
+        id="shrine-modal"
+        class="modal-backdrop hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shrine-title"
+      >
+        <div class="modal-panel stone-frame shrine-panel">
+          <span class="corner-rivet tl" aria-hidden="true"></span>
+          <span class="corner-rivet tr" aria-hidden="true"></span>
+          <span class="corner-rivet bl" aria-hidden="true"></span>
+          <span class="corner-rivet br" aria-hidden="true"></span>
+          <h2 id="shrine-title" class="modal-title rune-glow">ANCIENT SHRINE</h2>
+          <p class="modal-subtitle">The rune stone awakens! Claim one blessing:</p>
+          <div id="shrine-cards" class="choice-card-grid shrine-card-grid"></div>
+          <div class="modal-hint">Click a blessing or press <kbd>1</kbd>–<kbd>4</kbd></div>
+        </div>
+      </div>
+
+      <!-- Treasure Chest Modal -->
+      <div
+        id="chest-modal"
+        class="modal-backdrop hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="chest-title"
+      >
+        <div class="modal-panel stone-frame chest-panel">
+          <span class="corner-rivet tl" aria-hidden="true"></span>
+          <span class="corner-rivet tr" aria-hidden="true"></span>
+          <span class="corner-rivet bl" aria-hidden="true"></span>
+          <span class="corner-rivet br" aria-hidden="true"></span>
+          <div class="chest-emblem" aria-hidden="true">🎁</div>
+          <h2 id="chest-title" class="modal-title gold-glow">TREASURE CHEST!</h2>
+          <p class="modal-subtitle">Spoils forged in the depths:</p>
+          <div id="chest-rewards" class="chest-rewards-list"></div>
+          <button id="chest-claim-btn" type="button" class="pixel-btn btn-cta chest-claim-btn">
+            CLAIM LOOT <span class="btn-kbd">[SPACE]</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Pause Modal -->
+      <div
+        id="pause-modal"
+        class="modal-backdrop hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pause-title"
+      >
+        <div class="modal-panel stone-frame pause-panel">
+          <span class="corner-rivet tl" aria-hidden="true"></span>
+          <span class="corner-rivet tr" aria-hidden="true"></span>
+          <span class="corner-rivet bl" aria-hidden="true"></span>
+          <span class="corner-rivet br" aria-hidden="true"></span>
+          <h2 id="pause-title" class="modal-title">PAUSED</h2>
+          <div class="pause-actions">
+            <button id="pause-resume-btn" type="button" class="pixel-btn btn-cta">RESUME</button>
+            <button id="pause-restart-btn" type="button" class="pixel-btn btn-amber">
+              RESTART RUN
+            </button>
+            <button id="pause-mute-btn" type="button" class="pixel-btn">AUDIO: ON</button>
+            <button id="pause-lobby-btn" type="button" class="pixel-btn btn-muted">
+              BACK TO LOBBY
+            </button>
+          </div>
+          <div class="controls-legend">
+            <div class="section-label">CONTROLS</div>
+            <div class="legend-grid">
+              <div><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> <span>Move</span></div>
+              <div><kbd>MOUSE</kbd> <span>Aim</span></div>
+              <div><kbd>SHIFT</kbd> <span>Dash (Dodge)</span></div>
+              <div><kbd>SPACE</kbd> <span>Jump &amp; Slam</span></div>
+              <div><kbd>P</kbd> / <kbd>ESC</kbd> <span>Pause</span></div>
+              <div><kbd>M</kbd> <span>Toggle Audio</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Victory Modal -->
+      <div
+        id="victory-modal"
+        class="modal-backdrop hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="victory-title"
+      >
+        <div class="modal-panel stone-frame victory-panel">
+          <span class="corner-rivet tl" aria-hidden="true"></span>
+          <span class="corner-rivet tr" aria-hidden="true"></span>
+          <span class="corner-rivet bl" aria-hidden="true"></span>
+          <span class="corner-rivet br" aria-hidden="true"></span>
+          <div class="modal-crown" aria-hidden="true">👑</div>
+          <h2 id="victory-title" class="modal-title gold-glow">VICTORY!</h2>
+          <p class="modal-subtitle">The Dungeon Warden has been bonked into oblivion!</p>
+          <div id="victory-stats" class="summary-stats-grid"></div>
+          <div class="end-actions">
+            <button id="victory-endless-btn" type="button" class="pixel-btn btn-cta">
+              ∞ CONTINUE ENDLESS
+            </button>
+            <div class="end-actions-row">
+              <button id="victory-restart-btn" type="button" class="pixel-btn btn-amber">
+                NEW RUN
+              </button>
+              <button id="victory-lobby-btn" type="button" class="pixel-btn btn-muted">
+                CUSTOMIZE HERO
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over Modal -->
+      <div
+        id="gameover-modal"
+        class="modal-backdrop hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="gameover-title"
+      >
+        <div class="modal-panel stone-frame gameover-panel">
+          <span class="corner-rivet tl" aria-hidden="true"></span>
+          <span class="corner-rivet tr" aria-hidden="true"></span>
+          <span class="corner-rivet bl" aria-hidden="true"></span>
+          <span class="corner-rivet br" aria-hidden="true"></span>
+          <div class="modal-skull" aria-hidden="true">💀</div>
+          <h2 id="gameover-title" class="modal-title crimson-glow">DEFEATED</h2>
+          <p class="modal-subtitle">The horde overwhelmed you. Sharpen your bonk!</p>
+          <div id="gameover-stats" class="summary-stats-grid"></div>
+          <div class="end-actions">
+            <button id="gameover-restart-btn" type="button" class="pixel-btn btn-crimson">
+              ↻ TRY AGAIN
+            </button>
+            <button id="gameover-lobby-btn" type="button" class="pixel-btn btn-muted">
+              CUSTOMIZE HERO
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Portrait Orientation Prompt (forces horizontal/landscape experience) -->
+      <div id="rotate-overlay" class="rotate-overlay" role="alertdialog" aria-modal="true" aria-labelledby="rotate-title">
+        <div class="rotate-panel stone-frame">
+          <span class="corner-rivet tl" aria-hidden="true"></span>
+          <span class="corner-rivet tr" aria-hidden="true"></span>
+          <span class="corner-rivet bl" aria-hidden="true"></span>
+          <span class="corner-rivet br" aria-hidden="true"></span>
+          <div class="rotate-phone-anim" aria-hidden="true">
+            <span class="rotate-phone-icon">📱</span>
+          </div>
+          <h2 id="rotate-title" class="modal-title gold-glow">ROTATE DEVICE</h2>
+          <p class="rotate-subtitle">
+            Turn your screen <strong>horizontal (landscape)</strong> to play Dungeon Bonk!
+          </p>
+          <button id="rotate-lock-btn" type="button" class="pixel-btn btn-cta rotate-lock-btn">
+            ↔ GO LANDSCAPE
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
